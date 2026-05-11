@@ -18,6 +18,9 @@ Outputs (regenerated on each run):
 - `charts/decade_growth.png` — annualized real growth by decade
 - `charts/yoy_real_growth.png` — year-over-year real change
 - `charts/rent_vs_cpi_index.png` — rent index vs CPI index (1980=100)
+- `charts/rent_vs_income_real.png` — real annual rent vs real median income
+- `charts/income_vs_rent_index.png` — both real series indexed to 1980=100
+- `charts/rent_burden.png` — rent as % of Manhattan median household income
 
 ## Data sources
 
@@ -28,6 +31,9 @@ Outputs (regenerated on each run):
 | Manhattan 2BR rentals, 2008-2010 | MNS Manhattan Year-End Reports |
 | Manhattan 2BR rentals, 2011-2025 | Douglas Elliman / Miller Samuel monthly Elliman Reports |
 | Cross-checks 2010-2024 | StreetEasy Data Dashboard, NYC HVS |
+| Manhattan median HH income, 1989-2024 | FRED MHINY36061A052NCEN (Census SAIPE) |
+| Manhattan median HH income, 1980 anchor | US Decennial Census 1980 SF3 (1979 income) |
+| Manhattan median HH income, 1990 & 2000 cross-check | NYC Dept. of City Planning Socioeconomic Profile |
 
 For 1981-1989 and 1991-1999 — where no single source publishes a
 Manhattan-specific 2BR median annually — values are reconstructed by

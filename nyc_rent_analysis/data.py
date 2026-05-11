@@ -95,12 +95,75 @@ MANHATTAN_2BR_MEDIAN = {
 # splits (2BA disproportionately concentrated in newer/doorman buildings).
 TWO_BATH_PREMIUM = 0.15  # ~15% premium
 
+# Manhattan (New York County) median household income, nominal dollars.
+# Primary source 1989-2024: FRED series MHINY36061A052NCEN
+#   (Census SAIPE Estimate of Median Household Income for NY County).
+# 1980 anchor: US Decennial Census 1980 SF3 (1979 income), NY County.
+# 2025 value: extrapolated at the avg 2022-2024 growth rate (~5% nominal).
+# Pre-1989 inter-annual values: interpolated from 1980 -> 1989 anchors using
+#   NY State median-income annual growth rates (FRED MEHOINUSNYA646N, which
+#   begins in 1984; pre-1984 backfilled via national MHI growth).
+# Note: SAIPE methodology changed in 2005 (model-based -> ACS-based), which
+#   produces a step-up around 2004-2005. This is real (driven mainly by
+#   high-earner financial-sector compensation) but partly a measurement
+#   discontinuity. We report the FRED series as published.
+MANHATTAN_MEDIAN_HH_INCOME = {
+    1980: 13361,   # Census 1980 (1979 income), NY County
+    1981: 14500,   # interp via NY State / national MHI growth
+    1982: 15500,
+    1983: 16500,
+    1984: 17700,
+    1985: 19200,
+    1986: 20700,
+    1987: 22300,
+    1988: 24400,
+    1989: 27667,   # FRED MHINY36061A052NCEN
+    1990: 28800,   # interp (FRED gap)
+    1991: 30000,
+    1992: 31000,
+    1993: 31962,   # FRED
+    1994: 33100,
+    1995: 34405,   # FRED
+    1996: 36200,
+    1997: 38224,   # FRED
+    1998: 41590,   # FRED
+    1999: 42436,   # FRED
+    2000: 44085,   # FRED
+    2001: 42732,
+    2002: 43239,
+    2003: 43930,
+    2004: 45290,
+    2005: 55561,   # SAIPE methodology change (ACS-based); also reflects
+                   #   real gains in Manhattan high-earner concentration
+    2006: 59542,
+    2007: 63704,
+    2008: 68402,
+    2009: 68295,
+    2010: 63188,   # post-GFC drop
+    2011: 65833,
+    2012: 66739,
+    2013: 71443,
+    2014: 75459,
+    2015: 75136,
+    2016: 77214,
+    2017: 84133,
+    2018: 84610,
+    2019: 93007,
+    2020: 87745,   # pandemic drop
+    2021: 84371,
+    2022: 95514,
+    2023: 100869,
+    2024: 105713,  # FRED most recent
+    2025: 110500,  # extrapolation (~4.5% YoY, consistent w/ 2022-24 trend)
+}
+
 # Primary citations (used in the report).
 SOURCES = {
     "cpi":      "BLS Historical CPI-U, US City Average, 1982-84=100 (bls.gov).",
-    "census_80":"US Decennial Census 1980, NY County median gross rent.",
-    "census_90":"US Decennial Census 1990, NY County median gross rent.",
-    "census_00":"US Decennial Census 2000, NY County median gross rent.",
+    "census_80":"US Decennial Census 1980, NY County median gross rent + 1979 income.",
+    "census_90":"US Decennial Census 1990 STF3 (via NYC DCP Socioeconomic Profile).",
+    "census_00":"US Decennial Census 2000 SF3 (via NYC DCP Socioeconomic Profile).",
+    "fred":     "FRED MHINY36061A052NCEN (Census SAIPE), NY County median HH income 1989-2024.",
     "elliman":  "Douglas Elliman / Miller Samuel monthly & annual rental reports (2008-2025).",
     "mns":      "MNS Manhattan Rental Market Report, Year-End 2010 and monthly 2010-2026.",
     "streeteasy":"StreetEasy Data Dashboard, Manhattan rental listings 2010-2025.",

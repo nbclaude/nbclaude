@@ -18,7 +18,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from data import CPI_U, MANHATTAN_2BR_MEDIAN, TWO_BATH_PREMIUM
+from data import (
+    CPI_U,
+    MANHATTAN_2BR_MEDIAN,
+    MANHATTAN_MEDIAN_HH_INCOME,
+    TWO_BATH_PREMIUM,
+)
 
 BASE_YEAR = 2025  # all real values expressed in BASE_YEAR dollars
 
@@ -35,6 +40,10 @@ def build_table():
         nominal_2br2ba = nominal_2br * (1 + TWO_BATH_PREMIUM)
         real_2br = real(nominal_2br, y)
         real_2br2ba = real(nominal_2br2ba, y)
+        nominal_inc = MANHATTAN_MEDIAN_HH_INCOME[y]
+        real_inc = real(nominal_inc, y)
+        annual_rent_2br2ba = nominal_2br2ba * 12
+        rent_burden = annual_rent_2br2ba / nominal_inc  # share of median income
         rows.append({
             "year": y,
             "cpi_u": CPI_U[y],
@@ -42,6 +51,9 @@ def build_table():
             "nominal_2br2ba": round(nominal_2br2ba),
             "real_2br_2025usd": round(real_2br),
             "real_2br2ba_2025usd": round(real_2br2ba),
+            "nominal_median_hh_income": round(nominal_inc),
+            "real_median_hh_income_2025usd": round(real_inc),
+            "rent_burden_pct_of_median_income": round(rent_burden * 100, 1),
         })
     return rows
 
@@ -67,6 +79,12 @@ def write_summary_markdown(rows, out: Path):
     nom_cagr = cagr(by_year[first]["nominal_2br"], by_year[last]["nominal_2br"], last - first)
     real_cagr = cagr(by_year[first]["real_2br_2025usd"], by_year[last]["real_2br_2025usd"], last - first)
     cpi_growth = CPI_U[last] / CPI_U[first]
+
+    inc_nom_growth = by_year[last]["nominal_median_hh_income"] / by_year[first]["nominal_median_hh_income"]
+    inc_real_growth = (by_year[last]["real_median_hh_income_2025usd"] /
+                       by_year[first]["real_median_hh_income_2025usd"])
+    inc_real_cagr = cagr(by_year[first]["real_median_hh_income_2025usd"],
+                         by_year[last]["real_median_hh_income_2025usd"], last - first)
 
     decades = [(1980, 1990), (1990, 2000), (2000, 2010), (2010, 2020), (2020, 2025)]
     decade_rows = []
@@ -94,19 +112,53 @@ def write_summary_markdown(rows, out: Path):
                  f"after stripping out general inflation.\n")
 
     lines.append("## Real growth by decade (2025 dollars)\n")
-    lines.append("| Decade | Start (real) | End (real) | Real CAGR |")
-    lines.append("|---|---:|---:|---:|")
+    lines.append("| Decade | 2BR rent start | 2BR rent end | Real rent CAGR | Real income CAGR |")
+    lines.append("|---|---:|---:|---:|---:|")
     for s, e, sv, ev, c in decade_rows:
-        lines.append(f"| {s}-{e} | ${sv:,} | ${ev:,} | {c*100:+.2f}% |")
+        s_i = by_year[s]["real_median_hh_income_2025usd"]
+        e_i = by_year[e]["real_median_hh_income_2025usd"]
+        ic = cagr(s_i, e_i, e - s)
+        lines.append(f"| {s}-{e} | ${sv:,} | ${ev:,} | {c*100:+.2f}% | {ic*100:+.2f}% |")
+    lines.append("")
+
+    lines.append("## Income vs. rent: did pay keep up?\n")
+    lines.append(f"- Manhattan median household income rose from "
+                 f"~${by_year[first]['nominal_median_hh_income']:,} ({first}) to "
+                 f"~${by_year[last]['nominal_median_hh_income']:,} ({last}) nominally "
+                 f"— a {inc_nom_growth:.1f}x rise.")
+    lines.append(f"- In real (2025-dollar) terms: "
+                 f"${by_year[first]['real_median_hh_income_2025usd']:,} → "
+                 f"${by_year[last]['real_median_hh_income_2025usd']:,} — "
+                 f"a **{inc_real_growth:.2f}x real rise** ({inc_real_cagr*100:.2f}% real CAGR).")
+    lines.append(f"- Real rent grew at **{real_cagr*100:.2f}% / yr**; real income grew at "
+                 f"**{inc_real_cagr*100:.2f}% / yr**. Over 45 years, the cumulative real "
+                 f"gap is large: rent rose {real_growth:.2f}x in real terms while income "
+                 f"rose only {inc_real_growth:.2f}x. The biggest divergence was the **1990s**, "
+                 f"when real rents jumped ~90% while real Manhattan median income barely "
+                 f"moved (the rent burden chart below shows the resulting jump).\n")
+
+    lines.append("## Rent-to-income burden over time\n")
+    lines.append("Annualized 2BR/2BA rent divided by Manhattan median household income. "
+                 "30%+ is the conventional 'rent-burdened' threshold.\n")
+    lines.append("| Year | Annual rent (nom) | Median HH inc (nom) | Rent / income |")
+    lines.append("|---:|---:|---:|---:|")
+    sel_years = [1980, 1990, 2000, 2005, 2010, 2015, 2019, 2020, 2022, 2025]
+    for y in sel_years:
+        r = by_year[y]
+        ann = r["nominal_2br2ba"] * 12
+        lines.append(f"| {y} | ${ann:,} | ${r['nominal_median_hh_income']:,} | "
+                     f"{r['rent_burden_pct_of_median_income']}% |")
     lines.append("")
 
     lines.append("## Full annual table\n")
-    lines.append("| Year | CPI-U | Nominal 2BR | Nominal 2BR/2BA | Real 2BR (2025$) | Real 2BR/2BA (2025$) |")
-    lines.append("|---:|---:|---:|---:|---:|---:|")
+    lines.append("| Year | Nom 2BR | Real 2BR (2025$) | Nom 2BR/2BA | Median HH inc (nom) | Real HH inc (2025$) | Rent / inc |")
+    lines.append("|---:|---:|---:|---:|---:|---:|---:|")
     for r in rows:
-        lines.append(f"| {r['year']} | {r['cpi_u']:.1f} | ${r['nominal_2br']:,} | "
-                     f"${r['nominal_2br2ba']:,} | ${r['real_2br_2025usd']:,} | "
-                     f"${r['real_2br2ba_2025usd']:,} |")
+        lines.append(f"| {r['year']} | ${r['nominal_2br']:,} | "
+                     f"${r['real_2br_2025usd']:,} | ${r['nominal_2br2ba']:,} | "
+                     f"${r['nominal_median_hh_income']:,} | "
+                     f"${r['real_median_hh_income_2025usd']:,} | "
+                     f"{r['rent_burden_pct_of_median_income']}% |")
     lines.append("")
 
     lines.append("## Observations\n")
@@ -128,10 +180,33 @@ def write_summary_markdown(rows, out: Path):
                  "easily outpacing the post-pandemic CPI surge and setting all-time "
                  "real-dollar highs.")
     lines.append("")
+    lines.append("### On the rent-burden picture\n")
+    lines.append("- In **1980**, a Manhattan 2BR/2BA cost a median Manhattan household "
+                 "about **45% of pre-tax income** — already above the 30% \"burdened\" "
+                 "threshold. The median Manhattan household has never been able to "
+                 "afford a market-rate 2BR/2BA at 30% of income at any point in this "
+                 "analysis. Rent-stabilization and a much larger stock of long-tenured, "
+                 "stabilized 2BRs is what kept *actual* burden figures lower for many.")
+    lines.append("- The **1990s** are when the gap snapped open: rent burden climbed "
+                 "from ~49% (1990) to ~81% (2000) as real rents nearly doubled and "
+                 "Manhattan's working-class population was displaced. By the early "
+                 "2000s the resident mix had shifted enough that *measured* incomes "
+                 "started rising fast too — which is why burden actually fell during "
+                 "2005-2019 even as rents kept climbing.")
+    lines.append("- **2025** sits at ~75% — well below the 2000s peak in income-burden "
+                 "terms (because Manhattan median income is now ~$110k, vs ~$44k in 2000), "
+                 "but the absolute real-dollar rent is at an all-time high.")
+    lines.append("")
     lines.append("> *2BR/2BA adjustment*: most reports publish 2BR medians without "
                  "splitting by bath count. We apply a 15% premium for 2BR/2BA, "
                  "calibrated from MNS doorman vs non-doorman spreads (2BA is "
-                 "concentrated in newer doorman buildings).\n")
+                 "concentrated in newer doorman buildings).")
+    lines.append(">")
+    lines.append("> *Income series caveat*: there is a methodology break between 2004 "
+                 "and 2005 in the FRED SAIPE series (model-based → ACS-based), which "
+                 "amplifies the apparent income jump in the mid-2000s. The post-2005 "
+                 "series is a more accurate read on Manhattan resident incomes; pre-2005 "
+                 "figures probably *understate* true Manhattan median income by 10-20%.\n")
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines))
@@ -204,6 +279,78 @@ def chart_yoy_real_growth(rows, out: Path):
     plt.close(fig)
 
 
+def chart_rent_vs_income_real(rows, out: Path):
+    years = [r["year"] for r in rows]
+    real_rent_annual = [r["real_2br2ba_2025usd"] * 12 for r in rows]
+    real_income = [r["real_median_hh_income_2025usd"] for r in rows]
+
+    fig, ax = plt.subplots(figsize=(11, 6))
+    ax.plot(years, real_income, marker="o", linewidth=2,
+            label="Manhattan median household income (real)",
+            color="#264653")
+    ax.plot(years, real_rent_annual, marker="s", linewidth=2,
+            label="Manhattan 2BR/2BA annual rent (real)",
+            color="#e76f51")
+    ax.set_title("Manhattan: Real Median Household Income vs. Annual 2BR/2BA Rent (2025 $)")
+    ax.set_xlabel("Year")
+    ax.set_ylabel("Annual amount (2025 USD)")
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"${x/1000:.0f}k"))
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+
+
+def chart_rent_burden(rows, out: Path):
+    years = [r["year"] for r in rows]
+    burden = [r["rent_burden_pct_of_median_income"] for r in rows]
+
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    ax.plot(years, burden, marker="o", linewidth=2, color="#9b2226")
+    ax.fill_between(years, burden, alpha=0.15, color="#9b2226")
+    ax.axhline(30, color="black", linewidth=0.8, linestyle="--",
+               label="30% rule-of-thumb (rent-burdened threshold)")
+    ax.set_title(
+        "Manhattan 2BR/2BA Rent as % of Median Household Income, 1980-2025"
+    )
+    ax.set_xlabel("Year")
+    ax.set_ylabel("Annual rent / median household income (%)")
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="upper right")
+    for y_pt, b_pt in [(years[0], burden[0]), (years[-1], burden[-1])]:
+        ax.annotate(f"{y_pt}: {b_pt}%", xy=(y_pt, b_pt),
+                    xytext=(0, 10), textcoords="offset points",
+                    ha="center", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+
+
+def chart_income_vs_rent_index(rows, out: Path):
+    base = rows[0]
+    years = [r["year"] for r in rows]
+    rent_idx = [r["real_2br2ba_2025usd"] / base["real_2br2ba_2025usd"] * 100
+                for r in rows]
+    income_idx = [r["real_median_hh_income_2025usd"] / base["real_median_hh_income_2025usd"] * 100
+                  for r in rows]
+
+    fig, ax = plt.subplots(figsize=(11, 6))
+    ax.plot(years, rent_idx, marker="s", linewidth=2,
+            label="Manhattan 2BR/2BA real rent", color="#e76f51")
+    ax.plot(years, income_idx, marker="o", linewidth=2,
+            label="Manhattan real median HH income", color="#264653")
+    ax.set_title(f"Manhattan Real Rent vs. Real Median Income, indexed to {base['year']}=100")
+    ax.set_xlabel("Year")
+    ax.set_ylabel(f"Index (100 = {base['year']})")
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+
+
 def chart_rent_vs_cpi_index(rows, out: Path):
     base = rows[0]
     years = [r["year"] for r in rows]
@@ -235,6 +382,9 @@ def main():
     chart_decade_growth(rows, charts / "decade_growth.png")
     chart_yoy_real_growth(rows, charts / "yoy_real_growth.png")
     chart_rent_vs_cpi_index(rows, charts / "rent_vs_cpi_index.png")
+    chart_rent_vs_income_real(rows, charts / "rent_vs_income_real.png")
+    chart_rent_burden(rows, charts / "rent_burden.png")
+    chart_income_vs_rent_index(rows, charts / "income_vs_rent_index.png")
 
     print("Wrote:")
     for p in (here / "output").glob("*"):
